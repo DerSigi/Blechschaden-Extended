@@ -1,0 +1,23 @@
+services:
+  blechschaden:
+    build: .
+    image: blechschaden:latest
+    container_name: blechschaden
+    restart: unless-stopped
+    # nur lokal; von außen per Tailscale Serve (https, nur im Tailnet)
+    ports:
+      - "127.0.0.1:8090:80"
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx
+      - /var/run
+      - /tmp
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
