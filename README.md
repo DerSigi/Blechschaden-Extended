@@ -1,5 +1,14 @@
 # Blechschaden Extended
 
+## Zufall ∞
+
+Im Hauptmenü oder in der Weltenleiste startet die fortlaufende Reihe sofort. Nach dem letzten Kampagnenboss geht es mit „Weiter“ ebenfalls dort weiter. Jedes Level hat eigene Roboter, Zahnräder, EP und Schrauben. „Nochmal“ wiederholt denselben Aufbau. Nach einer Niederlage ersetzt „Neu würfeln“ den Aufbau ohne Fortschrittsgewinn. Die Endlosschicht bleibt separat spielbar.
+
+Die aktuelle Nummer und der Zufallswert werden im Browser gespeichert. Für den bisherigen Spielstand die Web-App unter derselben Adresse im selben Browser aktualisieren. Die eigenständige HTML-Datei kann einen eigenen Spielstand haben.
+
+Nach dem Build prüft `node game/test/zufall.cjs` die Übergänge, 101 Aufbauten und drei Bot-Lösungen ohne Grafik und Ton.
+
+
 Erweiterte Fassung des Browserspiels **Blechschaden – Schrottroboter gegen den Konzern**
 (Original: [maximilianmichels8-lgtm/swag](https://github.com/maximilianmichels8-lgtm/swag), mit Erlaubnis des Autors verwendet).
 Läuft komplett offline in einer HTML-Datei und lässt sich als App auf dem Handy installieren.
