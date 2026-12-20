@@ -185,6 +185,11 @@ textarea { width: 100%; height: 84px; margin-top: 12px; border: 3px solid #5a3fd
 }
 @media (prefers-reduced-motion: reduce) { .tafel, .schleier, .laeuft .rad.drin svg { animation: none; } .taste, .knopf, .schirm, .welt { transition: none !important; } }
 
+
+.tmenu .zufallswahl .taste { min-width: 0; font-size: clamp(14px, 2.45vw, 20px); padding-inline: 3px; }
+.tmenu .zufallswahl .minze { flex: 1.55; }
+@media (orientation: portrait) { .tmenu .zufallswahl .taste { font-size: clamp(14px, 4.5vw, 20px); } }
+.reihe.eng:has(.neuWurf) { flex-wrap: wrap; }
 </style>
 </head>
 <body>
@@ -7840,6 +7845,7 @@ textarea { width: 100%; height: 84px; margin-top: 12px; border: 3px solid #5a3fd
     seen: {},
     set: { mus: 0.6, sfx: 0.8, shake: true, aim: 1, hq: true, stufe: "normal" },
     st: { schuss: 0, motten: 0, teile: 0, seile: 0, mief: 0, eisen: 0, zeit: 0 },
+    zufall: { nr: 1, seed: null },
     endless: { best: 0, welle: 0, runs: 0 },
     last: 0,
     xp: 0,
@@ -8448,7 +8454,9 @@ textarea { width: 100%; height: 84px; margin-top: 12px; border: 3px solid #5a3fd
           { class: "tmenu", "aria-label": "Hauptmenü" },
           this.rangPlakette(),
           this.b(any ? "Weiterspielen" : "Losschrotten", "rot", () => any || S.d.seen.intro ? A2.leine() : A2.story("intro", () => A2.startLevel(0, 0))),
-          this.b("Endlosschicht", "minze", () => A2.endlessIntro()),
+          h("div", { class: "zwei zufallswahl" },
+            this.b("Zufall ∞", "lila", () => A2.zufall()),
+            this.b("Endlosschicht", "minze", () => A2.endlessIntro())),
           h("div", { class: "zwei" }, this.b("Werkstatt", "lila", () => A2.shop()), this.b("Personalakte", "", () => A2.album()))
         ),
         h("div", { class: "tfuss" }, this.k("rad", "Einstellungen", () => A2.einstellungen()), this.tonKnopf(), this.k("voll", "Vollbild", () => A2.fullscreen()))
@@ -8508,7 +8516,9 @@ textarea { width: 100%; height: 84px; margin-top: 12px; border: 3px solid #5a3fd
             A2.sfx("click");
             A2.leine(k);
           } } }, h("b", {}, x.name), h("small", {}, o ? `${worldDone(k)} von ${LEVELS[k].length}` : "gesperrt"));
-        }))
+        }), h("button", { class: "welt", type: "button", style: "--w:#33e1ff",
+          on: { click: () => A2.zufall() } }, h("b", {}, "Zufall ∞"),
+          h("small", {}, "Level " + S.d.zufall.nr)))
       ));
       const an = $(".welt.an");
       if (an && an.scrollIntoView) an.scrollIntoView({ block: "nearest", inline: "center" });
@@ -8668,7 +8678,7 @@ textarea { width: 100%; height: 84px; margin-top: 12px; border: 3px solid #5a3fd
         h("h2", {}, "Nicht kaputt genug"),
         h("p", {}, o.left === 1 ? "Ein Angestellter arbeitet einfach weiter." : `${o.left} Angestellte arbeiten einfach weiter.`),
         o.tip ? h("p", { class: "hinweis" }, o.tip) : null,
-        h("div", { class: "reihe eng" }, this.b("Nochmal", "rot", () => A2.restart()), o.skip ? this.b("Überspringen", "", () => o.skip()) : null, this.b("Auswahl", "weiss", () => A2.quit()))
+        h("div", { class: "reihe eng" }, this.b("Nochmal", "rot", () => A2.restart()), o.skip ? this.b(o.reroll ? "Neu würfeln" : "Überspringen", o.reroll ? "neuWurf" : "", () => o.skip()) : null, this.b("Auswahl", "weiss", () => A2.quit()))
       );
     }
     endlosStart() {
@@ -10404,6 +10414,22 @@ textarea { width: 100%; height: 84px; margin-top: 12px; border: 3px solid #5a3fd
     return b.L;
   }
 
+  // Der Seed bleibt bei Neustart und Neuladen gleich. Für den Spielstand
+  // genügen die nächste Nummer und ein Seed, unabhängig von der Spieldauer.
+  function zufallsLevel(seed, nr, stufe) {
+    const R = rng(seed ^ Math.imul(nr, 0x9e3779b1));
+    const w = Math.floor(R() * WORLDS.length);
+    const level = genLevel(seed, nr);
+    const boss = level.m.some(m => MOTHS[m.t].boss);
+    const par = Math.min(6, Math.ceil(level.m.length * 0.65) + Number(boss));
+    const pool = Object.keys(SOCK_KEY);
+    level.socks = [pick(R, "RSLG"), pick(R, "XZMF")];
+    while (level.socks.length < par + 2) level.socks.push(pick(R, pool));
+    level.slip = w === 5;
+    return { id: "zufall", n: "Zufall " + nr, nr, w, boss, par,
+             level: mitStufe(level, stufe) };
+  }
+
   // src/main.js
   var App = class {
     constructor() {
@@ -10525,6 +10551,7 @@ textarea { width: 100%; height: 84px; margin-top: 12px; border: 3px solid #5a3fd
     }
     titel() {
       this.endless = null;
+      this.random = null;
       this.menu("titel");
       this.ui.titel();
       this.back = () => this.titel();
@@ -10534,6 +10561,7 @@ textarea { width: 100%; height: 84px; margin-top: 12px; border: 3px solid #5a3fd
       if (!worldOpen(w)) w = 0;
       S.d.last = w;
       this.endless = null;
+      this.random = null;
       this.menu("leine", w);
       this.ui.leine(w);
       this.back = () => this.leine(w);
@@ -10558,18 +10586,32 @@ textarea { width: 100%; height: 84px; margin-top: 12px; border: 3px solid #5a3fd
       this.ui.einstellungen(b);
     }
     // ------------------------------------------------------------- Spielen
-    startLevel(w, i, short) {
-      const L3 = LEVELS[w][i], b = buildLevel(w, i, S.d.set.stufe), d = S.d.lv[L3.id] || {};
+    zufall() {
+      const z = S.d.zufall;
+      if (z.seed == null) {
+        z.seed = Math.floor(Math.random() * 4294967296);
+        save(true);
+      }
+      const level = zufallsLevel(z.seed, z.nr, S.d.set.stufe);
+      this.tries.zufall = 0;
+      this.startLevel(level.w, -1, false, level);
+    }
+    startLevel(w, i, short, random = null) {
+      this.random = random;
+      const L3 = random || LEVELS[w][i];
+      const b = random ? random.level : buildLevel(w, i, S.d.set.stufe);
+      const d = random ? (random.best ||= {}) : S.d.lv[L3.id] || {};
+      if (random) PAR.zufall = random.par;
       this.mode = "spiel";
       this.w = w;
       this.i = i;
       this.endless = null;
-      S.d.last = w;
+      if (!random) S.d.last = w;
       this.applySet();
       this.scene.set(null);
       this.game.paused = false;
       this.game.load(b, thOf(w), { short, hadBtn: !!d.b, tut: L3.id === "1-1" && !d.p ? 1 : L3.id === "1-2" && !d.p ? 2 : 0 });
-      this.ui.spielHud(`${i + 1}. ${L3.n}`, `Drei Zahnräder: ${parOf(L3.id) === 1 ? "nur ein Roboter" : `höchstens ${parOf(L3.id)} Roboter`}`);
+      this.ui.spielHud(random ? L3.n : `${i + 1}. ${L3.n}`, `Drei Zahnräder: ${parOf(L3.id) === 1 ? "nur ein Roboter" : `höchstens ${parOf(L3.id)} Roboter`}`);
       this.game._hud();
       this.ui.score(0);
       this.sound.setDuck(1);
@@ -10614,21 +10656,21 @@ textarea { width: 100%; height: 84px; margin-top: 12px; border: 3px solid #5a3fd
       this.game.pan = null;
       this.sound.setDuck(0.45);
       save(true);
-      this.ui.pause({ endless: !!this.endless, text: this.endless ? `Runde ${this.endless.welle} läuft noch.` : LEVELS[this.w][this.i].n });
+      this.ui.pause({ endless: !!this.endless, text: this.endless ? `Runde ${this.endless.welle} läuft noch.` : (this.random || LEVELS[this.w][this.i]).n });
     }
     resume() {
       this.backToGame();
     }
     restart() {
       if (this.endless) return;
-      this.startLevel(this.w, this.i, true);
+      this.startLevel(this.w, this.i, true, this.random);
     }
     quit() {
       if (this.endless) {
         this.game.paused = false;
         return this.endlessOver();
       }
-      this.leine(this.w);
+      this.leine(this.random ? S.d.last : this.w);
     }
     // Endlosschicht
     endlessIntro() {
@@ -10806,7 +10848,7 @@ textarea { width: 100%; height: 84px; margin-top: 12px; border: 3px solid #5a3fd
       }
     }
     won(d) {
-      const w = this.w, i = this.i, L3 = LEVELS[w][i], lv = S.d.lv[L3.id] || (S.d.lv[L3.id] = {}), first = !lv.p, p = rate(L3.id, d.used, d.iron), old = lv.p || 0, best = lv.s || 0, openBefore = w < WORLDS.length - 1 && worldOpen(w + 1);
+      const w = this.w, i = this.i, L3 = this.random || LEVELS[w][i], lv = this.random ? L3.best : S.d.lv[L3.id] || (S.d.lv[L3.id] = {}), first = !lv.p, p = rate(L3.id, d.used, d.iron), old = lv.p || 0, best = lv.s || 0, openBefore = w < WORLDS.length - 1 && worldOpen(w + 1);
       let kn = Math.max(0, p - old) * 8;
       const neuB = !!(d.btn && !lv.b);
       if (d.btn && !lv.b) {
@@ -10820,21 +10862,23 @@ textarea { width: 100%; height: 84px; margin-top: 12px; border: 3px solid #5a3fd
       lv.s = Math.max(best, d.score);
       S.d.kn += kn;
       const ups = addXp(xp);
+      if (this.random && first) S.d.zufall.nr++;
       this.tries[L3.id] = 0;
       save(true);
       this.give("erste");
       if (p === 3) this.give("fleck");
       if (d.used === 1 && d.moths >= 3) this.give("solo");
-      if (L3.boss) {
+      if (!this.random && L3.boss) {
         this.give("b" + (w + 1));
         if (S.d.set.stufe === "brutal") this.give("brutal");
       }
       this.checkAb();
-      const unlocked = w < WORLDS.length - 1 && !openBefore && worldOpen(w + 1), n = i + 1 < LEVELS[w].length ? [w, i + 1] : w < WORLDS.length - 1 && worldOpen(w + 1) ? [w + 1, 0] : null;
-      const go = () => n ? this.startLevel(n[0], n[1]) : this.leine(w), st = L3.boss && first ? "w" + (w + 1) : null;
+      const unlocked = !this.random && w < WORLDS.length - 1 && !openBefore && worldOpen(w + 1), n = i + 1 < LEVELS[w].length ? [w, i + 1] : w < WORLDS.length - 1 && worldOpen(w + 1) ? [w + 1, 0] : null;
+      const finale = !this.random && w === LEVELS.length - 1 && i === LEVELS[w].length - 1;
+      const go = () => this.random ? this.zufall() : n ? this.startLevel(n[0], n[1]) : this.leine(w), st = !this.random && L3.boss && first ? "w" + (w + 1) : null;
       const show = () => {
         this.game.paused = true;
-        this.ui.gewonnen({ p, xp, rVor, ups, title: L3.boss ? "Boss kaputt!" : ["", "Geschafft", "Gute Arbeit", "Alles kaputt!"][p], score: d.score, best, used: d.used, iron: d.iron, par: parOf(L3.id), kn, color: WORLDS[w].color, next: !!n || !!st, leicht: p === 3 && (this.serie = (this.serie || 0) + 1) === 4 && S.d.set.stufe !== "brutal", onNext: () => st ? this.story(st, () => n ? this.leineThen(n) : this.leine(w)) : go() });
+        this.ui.gewonnen({ p, xp, rVor, ups, title: L3.boss ? "Boss kaputt!" : ["", "Geschafft", "Gute Arbeit", "Alles kaputt!"][p], score: d.score, best, used: d.used, iron: d.iron, par: parOf(L3.id), kn, color: WORLDS[w].color, next: !!this.random || !!n || !!st || finale, leicht: p === 3 && (this.serie = (this.serie || 0) + 1) === 4 && S.d.set.stufe !== "brutal", onNext: () => st ? this.story(st, () => finale ? this.zufall() : n ? this.leineThen(n) : this.leine(w)) : finale ? this.zufall() : go() });
         if (ups.length) setTimeout(() => this.rangUp(ups), 1600);
         if (unlocked && !L3.boss) {
           this.sfx("unlock");
@@ -10851,9 +10895,27 @@ textarea { width: 100%; height: 84px; margin-top: 12px; border: 3px solid #5a3fd
       this.toast("gut", WORLDS[n[0]].name, "Neue Abteilung, neue Gegner.");
     }
     lost(d) {
-      const w = this.w, i = this.i, L3 = LEVELS[w][i], t2 = this.tries[L3.id] || 1;
+      const w = this.w, i = this.i, L3 = this.random || LEVELS[w][i], t2 = this.tries[L3.id] || 1;
       this.serie = 0;
       this.sound.setDuck(0.45);
+      if (this.random) {
+        const current = this.random;
+        setTimeout(() => {
+          if (this.mode !== "spiel" || this.random !== current || this.game.phase !== "lost") return;
+          if (current.best.p) {
+            this.ui.verloren({ left: d.left, tip: "Schon geschafft. Über die Auswahl geht es zum nächsten Level." });
+            return;
+          }
+          this.ui.verloren({ left: d.left, reroll: true,
+            tip: "Nochmal behält den Aufbau. Neu würfeln ersetzt nur dieses Level.",
+            skip: () => {
+              S.d.zufall.seed = (S.d.zufall.seed + 1) >>> 0;
+              save(true);
+              this.zufall();
+            } });
+        }, 450);
+        return;
+      }
       const nx = i + 1 < LEVELS[w].length && levelOpen(w, i + 1) ? [w, i + 1] : null, kaufbar = ["eisen", "faden", "extra"].find((k) => (S.d.items[k] || 0) > 0);
       const tip = t2 >= 3 ? nx ? "Festgefahren? Das nächste Level ist schon offen, dieses hier läuft nicht weg." : kaufbar ? "Unten rechts liegt noch Hilfe bereit." : "In der Werkstatt gibt es Hilfe gegen Schrauben." : null;
       setTimeout(() => {
@@ -11019,7 +11081,7 @@ textarea { width: 100%; height: 84px; margin-top: 12px; border: 3px solid #5a3fd
       if (c === "KeyR" && (cur === "niederlage" || cur === "sieg") && !this.endless && this.mode === "spiel" && this.w != null && document.getElementById("wWeiter") | cur === "niederlage") this.restart();
     }
   };
-  if (/[?&]test=1/.test(location.search)) window.__bs = { Sim, B2, LEVELS, WORLDS, SOCKS, SOCK_ORDER, SOCK_KEY, MOTHS, MATS, DIFF, PAR, S, buildLevel, mitStufe, genLevel, rate, parOf, predict: typeof predict === "function" ? predict : null, SLING, PULL_MAX, GRAVITY, DT };
+  if (/[?&]test=1/.test(location.search)) window.__bs = { Sim, B2, LEVELS, WORLDS, SOCKS, SOCK_ORDER, SOCK_KEY, MOTHS, MATS, DIFF, PAR, S, buildLevel, mitStufe, genLevel, zufallsLevel, rate, parOf, predict: typeof predict === "function" ? predict : null, SLING, PULL_MAX, GRAVITY, DT };
   (async () => {
     try {
       await Promise.race([Promise.all(['400 24px "Rubik Glitch"', '900 24px "Saira Stencil One"', '600 18px "Chakra Petch"', '700 18px "Chakra Petch"'].map((f) => document.fonts.load(f, "AÄß"))), new Promise((r) => setTimeout(r, 2500))]);
